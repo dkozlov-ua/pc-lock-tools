@@ -100,7 +100,7 @@
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <DockPanel Margin="0,0,0,4">
-                                        <TextBlock Text="{Binding Time}" Style="{StaticResource Detail}" MinWidth="78" />
+                                        <TextBlock Text="{Binding Time}" Style="{StaticResource Detail}" MinWidth="88" />
                                         <TextBlock Text="{Binding Text}" AutomationProperties.AutomationId="Event">
                                             <TextBlock.Style>
                                                 <Style TargetType="TextBlock" BasedOn="{StaticResource Detail}">

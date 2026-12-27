@@ -124,7 +124,9 @@ namespace PcLockTools.Tests
             using (var context = visual.RenderOpen())
             {
                 context.DrawRectangle(window.Background, null, new Rect(0, 0, root.ActualWidth, root.ActualHeight));
-                context.DrawRectangle(new VisualBrush(root), null, new Rect(0, 0, root.ActualWidth, root.ActualHeight));
+                var bounds = new Rect(0, 0, root.ActualWidth, root.ActualHeight);
+                // The whole root: by default the brush crops to what is drawn and stretches that, without the margins.
+                context.DrawRectangle(new VisualBrush(root) { ViewboxUnits = BrushMappingMode.Absolute, Viewbox = bounds }, null, bounds);
             }
             bitmap.Render(visual);
             return bitmap;

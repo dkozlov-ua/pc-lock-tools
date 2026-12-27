@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using PcLockTools.Core;
@@ -182,6 +183,41 @@ namespace PcLockTools.Tests
                 _viewModel.Events.Select(e => e.Text));
             Assert.Equal([false, false, true], _viewModel.Events.Select(e => e.IsProblem));
             Assert.True(_viewModel.HasEvents);
+        }
+
+        [Theory]
+        [InlineData("HH:mm", "16:25", "Sat 16:25")]
+        [InlineData("h:mm tt", "4:25 PM", "Sat 4:25 PM")]
+        public void A_decision_has_its_time_and_before_today_its_day(string shortTime, string today, string yesterday)
+        {
+            CultureInfo before = CultureInfo.CurrentCulture;
+            var culture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+            culture.DateTimeFormat.ShortTimePattern = shortTime;
+            CultureInfo.CurrentCulture = culture;
+            try
+            {
+                var time = new FixedTime(new DateTimeOffset(2026, 12, 27, 18, 0, 0, TimeSpan.Zero)); // a Sunday
+                using var viewModel = new MainViewModel(_settings, _guard, _service, new FakeUpdater(), _startup,
+                    post: action => action(), exit: () => { }, time: time);
+                viewModel.Start();
+                var at = new DateTime(2026, 12, 27, 16, 25, 0, DateTimeKind.Utc);
+                _guard.Set(null,
+                    new GuardEvent(at, GuardEventKind.Locked, TimeSpan.FromMinutes(60), true),
+                    new GuardEvent(at.AddDays(-1), GuardEventKind.Locked, TimeSpan.FromMinutes(60), true));
+
+                Assert.Equal([today, yesterday], viewModel.Events.Select(e => e.Time));
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = before;
+            }
+        }
+
+        private sealed class FixedTime(DateTimeOffset now) : TimeProvider
+        {
+            public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
+
+            public override DateTimeOffset GetUtcNow() => now;
         }
 
         [Fact]

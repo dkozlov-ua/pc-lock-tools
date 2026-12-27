@@ -258,7 +258,9 @@ namespace PcLockTools.ViewModels
         private EventLine Line(GuardEvent e)
         {
             DateTime at = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(e.AtUtc, DateTimeKind.Utc), _time.LocalTimeZone);
-            string time = at.ToString(at.Date == _time.GetLocalNow().Date ? "t" : "ddd t", CultureInfo.CurrentCulture);
+            // "t" is the short time only on its own: in "ddd t" it is the first letter of AM or PM.
+            string time = at.ToString("t", CultureInfo.CurrentCulture);
+            if (at.Date != _time.GetLocalNow().Date) time = at.ToString("ddd", CultureInfo.CurrentCulture) + " " + time;
             string away = Durations.Brief(e.Away);
             return e.Kind switch
             {
