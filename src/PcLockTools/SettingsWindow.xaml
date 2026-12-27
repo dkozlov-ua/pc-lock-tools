@@ -1,0 +1,120 @@
+<Window x:Class="PcLockTools.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="PC lock tools settings"
+        Icon="pack://application:,,,/PcLockTools;component/app.ico"
+        Width="440" SizeToContent="Height"
+        ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True"
+        Background="{DynamicResource ApplicationBackgroundBrush}"
+        Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+        AutomationProperties.AutomationId="Settings">
+    <!-- No caption: WindowChrome with a zero-height caption keeps the system frame (border,
+         shadow, rounded corners), which WindowStyle="None" loses. -->
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="0" ResizeBorderThickness="0" GlassFrameThickness="0" UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
+
+    <!-- The settings, in a flyout of their own beside the main one, as G-Helper keeps its extra
+         settings: the custom time, idle locking, who asks at a wake and, in the footer, the app
+         itself. Each change is saved at once. -->
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <DockPanel Margin="16,14,12,8">
+            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE711;" Click="Hide_Click"
+                    ToolTip="Close (Esc)" AutomationProperties.Name="Close" AutomationProperties.AutomationId="CloseSettings" />
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Style="{StaticResource Glyph}" Text="&#xE713;" FontSize="20" />
+                <TextBlock Text="Settings" Style="{StaticResource PageTitle}" />
+            </StackPanel>
+        </DockPanel>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="12,0,12,12">
+            <StackPanel>
+                <!-- Locking -->
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,10">
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE72E;" />
+                            <TextBlock Text="Locking" Style="{StaticResource CardTitle}" />
+                        </DockPanel>
+
+                        <DockPanel>
+                            <TextBlock Text="Custom time" Style="{StaticResource Caption}" Width="130" />
+                            <TextBox Width="80" MaxLength="5" Text="{Binding CustomText, UpdateSourceTrigger=PropertyChanged, Delay=400}"
+                                     ToolTip="How long you are away before the PC locks, when Custom is chosen"
+                                     AutomationProperties.Name="Custom time in minutes" AutomationProperties.AutomationId="CustomMinutes" />
+                            <TextBlock Text="minutes" Style="{StaticResource Caption}" Margin="8,0,0,0" />
+                        </DockPanel>
+                        <TextBlock Text="{Binding CustomProblem}" Style="{StaticResource Caution}" Margin="0,4,0,0"
+                                   Visibility="{Binding HasCustomProblem, Converter={StaticResource BoolToVisibility}}"
+                                   AutomationProperties.AutomationId="CustomProblem" />
+
+                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                            <CheckBox Content="Lock an idle PC that stays awake too" IsChecked="{Binding LockWhileAwake}"
+                                      AutomationProperties.AutomationId="LockWhileAwake" />
+                            <ToggleButton x:Name="AwakeInfo" Style="{StaticResource InfoToggle}"
+                                          AutomationProperties.Name="About locking an idle PC" AutomationProperties.AutomationId="AwakeInfo" />
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource Detail}" Margin="0,4,0,0"
+                                   Visibility="{Binding IsChecked, ElementName=AwakeInfo, Converter={StaticResource BoolToVisibility}}"
+                                   Text="On, the PC locks once nobody has touched the keyboard or mouse for that long, whether it slept or not. Off, only an absence in which the PC slept counts, so a long film doesn't lock it."
+                                   AutomationProperties.AutomationId="AwakeHelp" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Windows' own lock -->
+                <Border Style="{StaticResource Card}" Margin="0">
+                    <StackPanel>
+                        <DockPanel>
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE7E8;" />
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding WakeStatus}" Style="{StaticResource SectionStatus}"
+                                       AutomationProperties.AutomationId="WakeStatus" />
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="At a wake" Style="{StaticResource CardTitle}" />
+                                <ToggleButton x:Name="WakeInfo" Style="{StaticResource InfoToggle}"
+                                              AutomationProperties.Name="About Windows' own lock" AutomationProperties.AutomationId="WakeInfo" />
+                            </StackPanel>
+                        </DockPanel>
+                        <TextBlock Style="{StaticResource Detail}" Margin="0,8,0,0"
+                                   Visibility="{Binding IsChecked, ElementName=WakeInfo, Converter={StaticResource BoolToVisibility}}"
+                                   Text="By itself, Windows asks for your password at every wake or never. While PC lock tools is on, its service turns that off, so a short sleep doesn't ask. When you turn PC lock tools off, exit or uninstall it, or it stops for any reason, the service gives Windows its own setting back."
+                                   AutomationProperties.AutomationId="WakeHelp" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- Footer: the app itself. -->
+        <Border Grid.Row="2" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                Background="{DynamicResource LayerFillColorDefaultBrush}" Padding="16,10,12,12">
+            <StackPanel>
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE7E8;" Command="{Binding ExitCommand}"
+                            ToolTip="Exit PC lock tools. Windows then asks for your password at a wake as it did before." AutomationProperties.Name="Exit" AutomationProperties.AutomationId="Exit" />
+                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE8B7;" Command="{Binding OpenDataFolderCommand}"
+                            ToolTip="Open the folder with the settings and the log"
+                            AutomationProperties.Name="Open data folder" AutomationProperties.AutomationId="OpenDataFolder" />
+                    <Button DockPanel.Dock="Right" Content="{Binding Update.ActionText}" Command="{Binding Update.ActCommand}" Margin="8,0,0,0"
+                            AutomationProperties.AutomationId="Update" />
+                    <CheckBox Content="Start with Windows" IsChecked="{Binding StartWithWindows}" VerticalAlignment="Center"
+                              AutomationProperties.AutomationId="StartWithWindows" />
+                </DockPanel>
+                <TextBlock Text="{Binding StartupProblem}" Style="{StaticResource Caution}" Margin="0,8,0,0"
+                           Visibility="{Binding HasStartupProblem, Converter={StaticResource BoolToVisibility}}" />
+                <TextBlock Text="{Binding Update.Status}" Style="{StaticResource Detail}" Margin="0,8,0,0"
+                           Visibility="{Binding Update.HasStatus, Converter={StaticResource BoolToVisibility}}"
+                           AutomationProperties.AutomationId="UpdateStatus" />
+                <ScrollViewer MaxHeight="120" Margin="0,6,0,0" VerticalScrollBarVisibility="Auto"
+                              Visibility="{Binding Update.HasNotes, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Text="{Binding Update.Notes}" Style="{StaticResource Detail}" AutomationProperties.AutomationId="UpdateNotes" />
+                </ScrollViewer>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

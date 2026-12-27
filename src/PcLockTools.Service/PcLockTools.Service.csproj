@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    PcLockTools.Service.exe: the Windows service (LocalSystem) that turns Windows' own lock at a wake
+    off while PC lock tools guards the session at the screen, and back on when it does not. The
+    app (PcLockTools.exe) runs as the user and talks to it over a named pipe. With the console
+    switch it runs in the foreground on simulated power plans, for development and the UI tests.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <AssemblyName>PcLockTools.Service</AssemblyName>
+    <RootNamespace>PcLockTools.Service</RootNamespace>
+    <Product>PC lock tools</Product>
+    <AssemblyTitle>PC lock tools service</AssemblyTitle>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RollForward>LatestMajor</RollForward>
+    <ApplicationIcon>..\PcLockTools\app.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <PublishTrimmed>false</PublishTrimmed>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- package.ps1 passes the one version (PcLockTools.csproj's) to both executables. -->
+    <Version>1.0.0</Version>
+    <!-- No DOTNET_STARTUP_HOOKS: a variable of the user's must never load code into a process that runs as SYSTEM. -->
+    <StartupHookSupport>false</StartupHookSupport>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\PcLockTools.Core\PcLockTools.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.ServiceProcess.ServiceController" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="PcLockTools.Tests" />
+  </ItemGroup>
+
+</Project>
