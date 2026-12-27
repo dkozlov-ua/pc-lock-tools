@@ -67,6 +67,8 @@ simulator), `--give-back` and `--ask-always` (the setup's; they change real powe
   over fake plans; `WindowsTests` only reads. `FlyoutWindowTests` builds the real windows and saves them to
   `%TEMP%\PcLockToolsFlyout.png` and `PcLockToolsSettings.png`: look at the UI there, screen capture of WPF on an HDR
   desktop comes out blank. A module initializer points `AppPaths` at a temp folder; code that owns a path must use it.
+  Tests get the app's resources from `WpfTestHost.EnsureApp`. WPF queues `OnStartup` from the `App` constructor, so it does
+  nothing unless `Program.Main` set `IsStartedByMain`: the real one guards the real session.
 - `tests/PcLockTools.UiTests` start the real executables as an instance of their own on a simulated PC: pc.json holds
   `ClockMinutes` (a jump is a sleep), `IdleSeconds`, `Locked`; locks are lines in `pc.json.locks`, plans in `pc.json.plans`.
 - Tests run serially, and those that show a window hold `DesktopLock`, because both assemblies run at once under

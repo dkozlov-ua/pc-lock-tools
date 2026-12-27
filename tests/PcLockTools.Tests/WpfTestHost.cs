@@ -1,5 +1,6 @@
 using System.Runtime.ExceptionServices;
 using System.Threading;
+using System.Windows;
 using System.Windows.Threading;
 
 namespace PcLockTools.Tests;
@@ -22,6 +23,17 @@ internal static class WpfTestHost
             catch (Exception ex) { failure = ExceptionDispatchInfo.Capture(ex); }
         });
         failure?.Throw();
+    }
+
+    /// <summary>
+    /// The app's resources, for the windows a test builds; call it inside <see cref="Run"/>.
+    /// Never set <see cref="App.IsStartedByMain"/> here: the next pump would start the real app in the
+    /// test process, which guards the real session (and can LOCK THE PC), talks to the installed
+    /// service, and opens a flyout that takes the focus from the test's.
+    /// </summary>
+    internal static void EnsureApp()
+    {
+        if (Application.Current == null) new App().InitializeComponent();
     }
 
     internal static void Pump(TimeSpan duration)

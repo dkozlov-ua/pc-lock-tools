@@ -43,11 +43,7 @@ namespace PcLockTools.Tests
                     new GuardEvent(now.AddHours(-3), GuardEventKind.Locked, TimeSpan.FromMinutes(95), true),
                     new GuardEvent(now.AddDays(-1), GuardEventKind.Locked, TimeSpan.FromMinutes(60), false));
 
-                if (Application.Current == null)
-                {
-                    var app = new App();
-                    app.InitializeComponent();
-                }
+                WpfTestHost.EnsureApp();
 
                 var window = new MainWindow(vm) { Left = -20000, Top = -20000 };
                 window.Show();
@@ -96,7 +92,7 @@ namespace PcLockTools.Tests
                 using var vm = new MainViewModel(new SettingsStore(), guard, new FakeServiceLink(), new FakeUpdater(), new FakeStartupRegistration(),
                     post: action => action(), exit: () => { });
                 vm.Start();
-                if (Application.Current == null) new App().InitializeComponent();
+                WpfTestHost.EnsureApp();
 
                 var window = new MainWindow(vm);
                 try
@@ -123,6 +119,20 @@ namespace PcLockTools.Tests
                 {
                     window.CloseForExit();
                 }
+            });
+        }
+
+        [Fact]
+        public void The_tests_never_start_the_real_app()
+        {
+            using var desktop = DesktopLock.Take();
+            WpfTestHost.Run(() =>
+            {
+                WpfTestHost.EnsureApp();
+                WpfTestHost.Pump(TimeSpan.FromMilliseconds(300));
+
+                // Every test closes its own windows: one that is left was opened by App.OnStartup.
+                Assert.Empty(Application.Current.Windows.OfType<MainWindow>());
             });
         }
 

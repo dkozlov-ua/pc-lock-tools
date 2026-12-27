@@ -22,8 +22,17 @@ namespace PcLockTools
         private ScreenPowerNotification? _screen;
         private RegisteredWaitHandle? _showWait;
 
+        /// <summary>
+        /// Set by Program.Main alone. WPF queues OnStartup from the Application's constructor, not
+        /// from Run: a test that only wants the resources would start the real app too, and that
+        /// one guards the real session, which it can lock.
+        /// </summary>
+        internal bool IsStartedByMain { get; init; }
+
         protected override void OnStartup(StartupEventArgs e)
         {
+            if (!IsStartedByMain) return;
+
             // The file sink first: a WinExe's console output goes nowhere.
             Log.Initialize();
             try

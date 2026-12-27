@@ -70,7 +70,7 @@ namespace PcLockTools
             IsDryRun = HasArgument(args, DryRunArgument);
             ShowSignal = new EventWaitHandle(false, EventResetMode.AutoReset, ShowSignalName);
 
-            var app = new App();
+            var app = new App { IsStartedByMain = true };
             app.InitializeComponent();
             return app.Run();
         }
