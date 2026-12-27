@@ -135,13 +135,11 @@ namespace PcLockTools.Tests
     internal sealed class FakeGuard : IAwayGuard
     {
         public event Action? Changed;
-        public IReadOnlyList<GuardEvent> Events { get; private set; } = [];
         public string? Problem { get; private set; }
 
-        public void Set(string? problem = null, params GuardEvent[] events)
+        public void Set(string? problem)
         {
             Problem = problem;
-            Events = events;
             Changed?.Invoke();
         }
     }

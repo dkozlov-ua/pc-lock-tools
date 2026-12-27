@@ -42,8 +42,8 @@ public sealed class LifecycleUiTests : IDisposable
         var window = _app.Start()!;
 
         Assert.True(window.ById("Away_60").IsSelected());
-        window.HasText("Status", "Locks 1 hour after you last touch the keyboard or mouse. Time asleep counts.");
-        window.ById("NoEvents");
+        _app.UntilWindowsAsks(false);
+        Assert.False(window.Shows("Problem"));
         // A dev build is no installation: it leaves Start with Windows alone.
         Assert.Null(_app.RunValue());
     }
@@ -106,7 +106,6 @@ public sealed class LifecycleUiTests : IDisposable
         var window = _app.Start()!;
 
         Assert.True(window.ById("Away_Off").IsSelected());
-        window.HasText("Status", "PC lock tools doesn't lock this PC. Windows asks for your password at every wake.");
         Assert.True(_app.WindowsAsks());
     }
 }

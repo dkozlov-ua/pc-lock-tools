@@ -40,20 +40,6 @@ internal static class Ui
 
     public static string Text(this AutomationElement element) => element.Current.Name;
 
-    /// <summary>Waits until the element's text is <paramref name="expected"/>.</summary>
-    public static void HasText(this AutomationElement root, string id, string expected, TimeSpan? timeout = null)
-    {
-        string? last = null;
-        try
-        {
-            Until(() => (last = root.ById(id).Text()) == expected, $"#{id} to read '{expected}'", timeout);
-        }
-        catch (TimeoutException ex)
-        {
-            throw new TimeoutException($"#{id} reads '{last}', not '{expected}'", ex);
-        }
-    }
-
     public static void Invoke(this AutomationElement element) =>
         ((InvokePattern)element.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
 

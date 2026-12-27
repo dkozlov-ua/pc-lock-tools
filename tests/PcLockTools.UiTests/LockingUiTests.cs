@@ -19,15 +19,14 @@ public sealed class LockingUiTests : IDisposable
     [Fact]
     public void A_nap_does_not_lock_and_a_long_sleep_does()
     {
-        var window = _app.Start()!;
+        _app.Start("--background");
 
         _app.SetPc(clockMinutes: 45);
-        Ui.Until(() => window.ById("Event").Text() == "Woke after 45 min away, not locked", "the nap to be listed");
+        Ui.Until(() => _app.AppLog().Contains("AwayGuard: awake after 45.", StringComparison.Ordinal), "the nap to be noticed");
         Assert.Equal(0, _app.Locks());
 
         _app.SetPc(clockMinutes: 45 + 65);
         Ui.Until(() => _app.Locks() == 1, "the lock");
-        Ui.Until(() => window.ById("Event").Text() == "Locked after 1 h 5 min away", "the lock to be listed");
 
         // Unlocked and used: once is enough.
         _app.SetPc(clockMinutes: 45 + 65);

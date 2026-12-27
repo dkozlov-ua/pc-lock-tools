@@ -1,5 +1,4 @@
 using System;
-using System.Globalization;
 using System.IO;
 using System.Linq;
 using PcLockTools.Core;
@@ -43,11 +42,8 @@ namespace PcLockTools.Tests
         {
             Assert.Equal(["Off", "15", "30", "60", "120", "Custom"], _viewModel.Choices.Select(c => c.Key));
             Assert.Equal("60", Chosen);
-            Assert.Equal("Locks 1 hour after you last touch the keyboard or mouse. Time asleep counts.", _viewModel.Status);
-            Assert.Equal("PC lock tools decides", _viewModel.WakeStatus);
             Assert.Equal(LockState.On, _viewModel.State);
             Assert.False(_viewModel.HasProblem);
-            Assert.False(_viewModel.HasEvents);
         }
 
         [Fact]
@@ -69,18 +65,6 @@ namespace PcLockTools.Tests
             Assert.False(_settings.Current.Enabled);
             Assert.Equal(30, _settings.Current.PresetMinutes);
             Assert.Equal(LockState.Off, _viewModel.State);
-            Assert.Equal("PC lock tools doesn't lock this PC. Windows asks for your password at every wake.", _viewModel.Status);
-            Assert.Equal("Windows asks every time", _viewModel.WakeStatus);
-        }
-
-        [Fact]
-        public void Off_says_so_when_windows_never_asked_either()
-        {
-            _viewModel.Choose("Off");
-            _service.Set(new HandoverState(WindowsAsks: false, null));
-
-            Assert.Contains("Windows doesn't ask", _viewModel.Status, StringComparison.Ordinal);
-            Assert.Equal("Nobody asks", _viewModel.WakeStatus);
         }
 
         [Fact]
@@ -96,7 +80,6 @@ namespace PcLockTools.Tests
 
             Assert.Equal(90, _settings.Current.AwayMinutes);
             Assert.Equal("1 h 30 min", Choice("Custom").Hint);
-            Assert.Contains("Locks 1 h 30 min after", _viewModel.Status, StringComparison.Ordinal);
         }
 
         [Theory]
@@ -121,12 +104,18 @@ namespace PcLockTools.Tests
         }
 
         [Fact]
-        public void An_idle_pc_left_alone_is_described_as_such()
+        public void The_sleep_option_is_the_opposite_of_the_saved_setting()
         {
-            _viewModel.LockWhileAwake = false;
+            // settings.json kept its LockWhileAwake when the option was turned around in 1.1.0, so an
+            // update locks just as before.
+            Assert.True(_settings.Current.LockWhileAwake);
+            Assert.False(_viewModel.OnlyAfterSleep);
 
+            _viewModel.OnlyAfterSleep = true;
             Assert.False(_settings.Current.LockWhileAwake);
-            Assert.StartsWith("Locks at a wake when", _viewModel.Status, StringComparison.Ordinal);
+
+            _settings.TryUpdate(s => s with { LockWhileAwake = true });
+            Assert.False(_viewModel.OnlyAfterSleep);
         }
 
         [Fact]
@@ -153,7 +142,7 @@ namespace PcLockTools.Tests
             _guard.Set("Windows refused to lock.");
             Assert.Equal("Windows refused to lock.", _viewModel.Problem);
 
-            _guard.Set();
+            _guard.Set(null);
             _service.Set(new HandoverState(false, null));
             Assert.False(_viewModel.HasProblem);
         }
@@ -168,66 +157,6 @@ namespace PcLockTools.Tests
             _modernStandbyAsks = false;
             _viewModel.OnOpening();
             Assert.False(_viewModel.HasProblem);
-        }
-
-        [Fact]
-        public void The_latest_decisions_are_listed()
-        {
-            DateTime now = DateTime.UtcNow;
-            _guard.Set(null,
-                new GuardEvent(now, GuardEventKind.Locked, TimeSpan.FromMinutes(95), true),
-                new GuardEvent(now.AddDays(-2), GuardEventKind.StayedUnlocked, TimeSpan.FromMinutes(22), true),
-                new GuardEvent(now.AddDays(-3), GuardEventKind.LockFailed, TimeSpan.FromMinutes(61), false));
-
-            Assert.Equal(["Locked after 1 h 35 min away", "Woke after 22 min away, not locked", "Could not lock after 1 h 1 min away"],
-                _viewModel.Events.Select(e => e.Text));
-            Assert.Equal([false, false, true], _viewModel.Events.Select(e => e.IsProblem));
-            Assert.True(_viewModel.HasEvents);
-        }
-
-        [Theory]
-        [InlineData("HH:mm", "16:25", "Sat 16:25")]
-        [InlineData("h:mm tt", "4:25 PM", "Sat 4:25 PM")]
-        public void A_decision_has_its_time_and_before_today_its_day(string shortTime, string today, string yesterday)
-        {
-            CultureInfo before = CultureInfo.CurrentCulture;
-            var culture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
-            culture.DateTimeFormat.ShortTimePattern = shortTime;
-            CultureInfo.CurrentCulture = culture;
-            try
-            {
-                var time = new FixedTime(new DateTimeOffset(2026, 12, 27, 18, 0, 0, TimeSpan.Zero)); // a Sunday
-                using var viewModel = new MainViewModel(_settings, _guard, _service, new FakeUpdater(), _startup,
-                    post: action => action(), exit: () => { }, time: time);
-                viewModel.Start();
-                var at = new DateTime(2026, 12, 27, 16, 25, 0, DateTimeKind.Utc);
-                _guard.Set(null,
-                    new GuardEvent(at, GuardEventKind.Locked, TimeSpan.FromMinutes(60), true),
-                    new GuardEvent(at.AddDays(-1), GuardEventKind.Locked, TimeSpan.FromMinutes(60), true));
-
-                Assert.Equal([today, yesterday], viewModel.Events.Select(e => e.Time));
-            }
-            finally
-            {
-                CultureInfo.CurrentCulture = before;
-            }
-        }
-
-        private sealed class FixedTime(DateTimeOffset now) : TimeProvider
-        {
-            public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
-
-            public override DateTimeOffset GetUtcNow() => now;
-        }
-
-        [Fact]
-        public void Only_a_few_decisions_are_listed()
-        {
-            _guard.Set(null, [.. Enumerable.Range(0, 12).Select(i =>
-                new GuardEvent(DateTime.UtcNow.AddMinutes(-i), GuardEventKind.Locked, TimeSpan.FromMinutes(60 + i), false))]);
-
-            Assert.Equal(MainViewModel.ShownEvents, _viewModel.Events.Count);
-            Assert.Equal("Locked after 1 h away", _viewModel.Events[0].Text);
         }
 
         [Fact]

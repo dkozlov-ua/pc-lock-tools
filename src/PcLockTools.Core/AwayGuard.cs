@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Threading;
 
 namespace PcLockTools.Core
@@ -20,17 +19,14 @@ namespace PcLockTools.Core
         LockFailed,
     }
 
-    /// <summary>One decision, for the window's list and the log.</summary>
+    /// <summary>One decision. The log has them for people, <see cref="AwayGuard.Decided"/> for the tests.</summary>
     public sealed record GuardEvent(DateTime AtUtc, GuardEventKind Kind, TimeSpan Away, bool Slept);
 
     /// <summary>What the window shows of the watcher.</summary>
     public interface IAwayGuard
     {
-        /// <summary>There is a new event or problem. Raised on the thread that found it.</summary>
+        /// <summary>There is a new problem, or it is gone. Raised on the thread that found it.</summary>
         event Action? Changed;
-
-        /// <summary>The latest decisions, newest first.</summary>
-        IReadOnlyList<GuardEvent> Events { get; }
 
         /// <summary>Why the PC could not be locked; null when all is well.</summary>
         string? Problem { get; }
@@ -58,14 +54,11 @@ namespace PcLockTools.Core
         /// </summary>
         internal const int MaxLockTries = 5;
 
-        internal const int MaxEvents = 20;
-
         private readonly object _sync = new();
         private readonly ISession _session;
         private readonly SettingsStore _settings;
         private readonly AwayClock _clock;
         private readonly Timer _timer;
-        private readonly List<GuardEvent> _events = [];
         private bool _wasEnabled;
         private DateTime? _lockAskedUtc;
         private int _lockTries;
@@ -83,10 +76,7 @@ namespace PcLockTools.Core
 
         public event Action? Changed;
 
-        public IReadOnlyList<GuardEvent> Events
-        {
-            get { lock (_sync) return [.. _events]; }
-        }
+        internal event Action<GuardEvent>? Decided;
 
         public string? Problem
         {
@@ -169,8 +159,8 @@ namespace PcLockTools.Core
                     return Lock(reading.NowUtc, result);
                 case AwayVerdict.AwakeInTime:
                     Log.Info($"AwayGuard: awake after {result.Away.TotalMinutes:F1} min away, under the limit of {settings.AwayMinutes} min: not locked.");
-                    Add(new GuardEvent(reading.NowUtc, GuardEventKind.StayedUnlocked, result.Away, true));
-                    return true;
+                    Decided?.Invoke(new GuardEvent(reading.NowUtc, GuardEventKind.StayedUnlocked, result.Away, true));
+                    return false;
                 default:
                     return false;
             }
@@ -199,16 +189,10 @@ namespace PcLockTools.Core
 
             string? problem = accepted ? null : "Windows refused to lock the PC. A policy may have turned locking off.";
             GuardEventKind kind = accepted ? GuardEventKind.Locked : GuardEventKind.LockFailed;
-            bool changed = firstTry || problem != _problem;
+            bool changed = problem != _problem;
             _problem = problem;
-            if (firstTry) Add(new GuardEvent(now, kind, result.Away, result.Slept));
+            if (firstTry) Decided?.Invoke(new GuardEvent(now, kind, result.Away, result.Slept));
             return changed;
-        }
-
-        private void Add(GuardEvent e)
-        {
-            _events.Insert(0, e);
-            if (_events.Count > MaxEvents) _events.RemoveAt(_events.Count - 1);
         }
 
         public void Dispose()

@@ -36,7 +36,7 @@ namespace PcLockTools
 
             SourceInitialized += (_, _) => NativeMethods.TryRoundCorners(new WindowInteropHelper(this).Handle);
 
-            // It grows while it is open (a problem, an event): downwards, by itself, and off the screen.
+            // It grows while it is open (a problem to tell): downwards, by itself, and off the screen.
             SizeChanged += (_, _) =>
             {
                 if (_placed) MoveIntoPlace();

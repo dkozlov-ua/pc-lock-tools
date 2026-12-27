@@ -1,5 +1,5 @@
 using System;
-using System.Linq;
+using System.Collections.Generic;
 using PcLockTools.Core;
 using Xunit;
 
@@ -12,12 +12,14 @@ namespace PcLockTools.Tests
         private readonly FakeSession _session = new();
         private readonly SettingsStore _settings = new();
         private readonly AwayGuard _guard;
+        private readonly List<GuardEvent> _events = [];
         private int _changed;
 
         public AwayGuardTests()
         {
             _guard = new AwayGuard(_session, _settings);
             _guard.Changed += () => _changed++;
+            _guard.Decided += _events.Add;
             _session.Poll = _guard.Check;
         }
 
@@ -34,11 +36,11 @@ namespace PcLockTools.Tests
             _session.Wait(TimeSpan.FromMinutes(5));
 
             Assert.Equal(1, _session.Locks);
-            GuardEvent e = Assert.Single(_guard.Events);
+            GuardEvent e = Assert.Single(_events);
             Assert.Equal(GuardEventKind.Locked, e.Kind);
             Assert.Equal(65, (int)e.Away.TotalMinutes);
             Assert.True(e.Slept);
-            Assert.Equal(1, _changed);
+            Assert.Equal(0, _changed); // nothing for the window to show
         }
 
         [Fact]
@@ -57,7 +59,7 @@ namespace PcLockTools.Tests
             _session.Wait(TimeSpan.FromMinutes(1));
 
             Assert.Equal(0, _session.Locks);
-            Assert.Equal(GuardEventKind.StayedUnlocked, Assert.Single(_guard.Events).Kind);
+            Assert.Equal(GuardEventKind.StayedUnlocked, Assert.Single(_events).Kind);
         }
 
         [Fact]
@@ -77,7 +79,7 @@ namespace PcLockTools.Tests
             _session.Sleep(TimeSpan.FromHours(5), wokenByKey: false);
             _session.Wait(TimeSpan.FromHours(2));
             Assert.Equal(0, _session.Locks);
-            Assert.Empty(_guard.Events);
+            Assert.Empty(_events);
 
             _settings.TryUpdate(s => s with { Enabled = true });
             _session.Wait(TimeSpan.FromMinutes(59));
@@ -95,7 +97,7 @@ namespace PcLockTools.Tests
             Assert.Equal(1, _session.Locks);
             _session.Wait(TimeSpan.FromSeconds(20));
             Assert.Equal(2, _session.Locks);
-            Assert.Single(_guard.Events);
+            Assert.Single(_events);
         }
 
         [Fact]
@@ -132,22 +134,14 @@ namespace PcLockTools.Tests
             _session.RefusesToLock = true;
             _session.Sleep(TimeSpan.FromMinutes(65));
             Assert.NotNull(_guard.Problem);
-            Assert.Equal(GuardEventKind.LockFailed, Assert.Single(_guard.Events).Kind);
+            Assert.Equal(1, _changed);
+            Assert.Equal(GuardEventKind.LockFailed, Assert.Single(_events).Kind);
 
             _session.RefusesToLock = false;
             _session.Wait(TimeSpan.FromSeconds(40));
             Assert.Null(_guard.Problem);
+            Assert.Equal(2, _changed);
             Assert.True(_session.IsLocked);
-        }
-
-        [Fact]
-        public void It_keeps_the_latest_events_newest_first()
-        {
-            for (int i = 0; i < AwayGuard.MaxEvents + 5; i++) _session.Sleep(TimeSpan.FromMinutes(10 + i));
-
-            Assert.Equal(AwayGuard.MaxEvents, _guard.Events.Count);
-            Assert.True(_guard.Events[0].AtUtc > _guard.Events[^1].AtUtc);
-            Assert.Equal(10 + AwayGuard.MaxEvents + 4, (int)_guard.Events[0].Away.TotalMinutes);
         }
 
         [Fact]

@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using PcLockTools.UiTests.Support;
 
 namespace PcLockTools.UiTests;
@@ -20,9 +21,9 @@ public sealed class WindowUiTests : IDisposable
         Assert.True(beside.Right <= main.Left + 2 || beside.Left >= main.Right - 2, $"the settings ({beside}) cover the flyout ({main})");
 
         // An explanation waits behind its (i).
-        Assert.False(settings.Shows("WakeHelp"));
-        settings.ById("WakeInfo").SetChecked(true);
-        Assert.StartsWith("By itself, Windows asks", settings.ById("WakeHelp").Text(), StringComparison.Ordinal);
+        Assert.False(settings.Shows("SleepHelp"));
+        settings.ById("SleepInfo").SetChecked(true);
+        Assert.StartsWith("Decides whether the PC can lock", settings.ById("SleepHelp").Text(), StringComparison.Ordinal);
 
         // Their own close hides only them; the flyout's hides both.
         settings.ById("CloseSettings").Invoke();
@@ -37,18 +38,13 @@ public sealed class WindowUiTests : IDisposable
     public void Off_and_on_hand_the_lock_at_a_wake_over_and_back()
     {
         var window = _app.Start()!;
-        var settings = AppUnderTest.OpenSettings(window);
         _app.UntilWindowsAsks(false);
-        settings.HasText("WakeStatus", "PC lock tools decides");
 
         window.ById("Away_Off").Select();
         _app.UntilWindowsAsks(true);
-        settings.HasText("WakeStatus", "Windows asks every time");
-        window.HasText("Status", "PC lock tools doesn't lock this PC. Windows asks for your password at every wake.");
 
         window.ById("Away_120").Select();
         _app.UntilWindowsAsks(false);
-        window.HasText("Status", "Locks 2 hours after you last touch the keyboard or mouse. Time asleep counts.");
         Assert.False(window.ById("Away_Off").IsSelected());
     }
 
@@ -63,7 +59,6 @@ public sealed class WindowUiTests : IDisposable
         Assert.True(window.ById("Away_60").IsSelected());
 
         window.ById("Away_Custom").Select();
-        window.HasText("Status", "Locks 1 h 30 min after you last touch the keyboard or mouse. Time asleep counts.");
         Ui.Until(() => _app.Settings()["UseCustom"]?.GetValue<bool>() == true, "Custom to be saved");
     }
 
@@ -88,16 +83,22 @@ public sealed class WindowUiTests : IDisposable
     }
 
     [Fact]
-    public void Locking_an_idle_pc_can_be_turned_off()
+    public void A_pc_that_did_not_sleep_can_be_left_unlocked()
     {
-        var window = _app.Start()!;
-        var settings = AppUnderTest.OpenSettings(window);
-        Assert.True(settings.ById("LockWhileAwake").IsChecked());
+        var settings = AppUnderTest.OpenSettings(_app.Start()!);
+        Assert.False(settings.ById("OnlyAfterSleep").IsChecked());
 
-        settings.ById("LockWhileAwake").SetChecked(false);
+        settings.ById("OnlyAfterSleep").SetChecked(true);
 
         Ui.Until(() => _app.Settings()["LockWhileAwake"]?.GetValue<bool>() == false, "it to be saved");
-        Ui.Until(() => window.ById("Status").Text().StartsWith("Locks at a wake when", StringComparison.Ordinal), "the status");
+    }
+
+    [Fact]
+    public void What_an_earlier_version_saved_shows_the_other_way_round()
+    {
+        _app.Seed(new JsonObject { ["LockWhileAwake"] = false });
+
+        Assert.True(AppUnderTest.OpenSettings(_app.Start()!).ById("OnlyAfterSleep").IsChecked());
     }
 
     [Fact]

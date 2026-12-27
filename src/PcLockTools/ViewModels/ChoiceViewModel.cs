@@ -32,7 +32,4 @@ namespace PcLockTools.ViewModels
 
         public void ShowChosen(bool chosen) => SetProperty(ref _isChosen, chosen, nameof(IsChosen));
     }
-
-    /// <summary>A line of the Recent list.</summary>
-    public sealed record EventLine(string Time, string Text, bool IsProblem);
 }

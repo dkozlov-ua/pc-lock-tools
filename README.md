@@ -13,13 +13,12 @@ of the PC doesn't cost you a password, a long absence always does.
 | idle for 15 min, then it sleeps for 30 min | 45 min | not locked |
 | asleep for 15 min | 15 min | not locked |
 | asleep for 65 min | 65 min | locked |
-| idle for 65 min, awake all along | 65 min | locked ([unless you turn that off](#usage)) |
+| idle for 65 min, awake all along | 65 min | locked ([unless you choose otherwise](#usage)) |
 
 - **Time away**: 15 or 30 minutes, 1 or 2 hours, or a time of your own, from a minute to a week. It runs from your last
   touch of the keyboard or mouse, through sleep and hibernation.
 - **Windows' own lock**: while PC lock tools is on, Windows doesn't ask at a wake. Once you turn it off, exit or
   uninstall it, or it stops for any reason, Windows asks as it did before (see [How it works](#how-it-works)).
-- **Recent**: what it decided lately, and after how long.
 - **Tray icon**: a closed padlock while it is on, an open grey one while it is off, an amber one when something needs
   you. A click opens the panel; a right-click opens a menu with the same choices and Exit.
 - **Updates**: **Check for updates** looks for a newer release here; **Update to X.Y.Z** downloads its setup, checks it
@@ -52,8 +51,9 @@ panel. `%LOCALAPPDATA%\SleepLockGuard` is left, and you can delete it.
 - Click the tray icon to open the panel; click it again, press Esc or click elsewhere to close it. Its gear opens the
   settings beside it: the custom time, *Start with Windows*, updates and Exit. Every change is saved at once, and the
   (i) buttons explain each part.
-- *Lock an idle PC that stays awake too* is on at first. Turn it off if a long film shouldn't lock the PC: then only an
-  absence in which the PC slept counts, with the idle time before the sleep.
+- *Don't lock the PC if it didn't sleep* is off at first: the PC locks once you have been away for your time, even if it
+  stayed awake throughout. Turn it on if a long film shouldn't lock it: then only an absence in which the PC slept counts,
+  with the idle time before the sleep.
 - *Start with Windows* is turned on when the app first starts. The app has to run to lock the PC; while it doesn't,
   Windows asks at every wake.
 
@@ -61,7 +61,8 @@ panel. `%LOCALAPPDATA%\SleepLockGuard` is left, and you can delete it.
 is yours to change: in Windows Settings → Accounts → Sign-in options, set *If you've been away, when should Windows
 require you to sign in again?* to *Never*. The panel says so when it is needed.
 
-Settings and a log are in `%LOCALAPPDATA%\PcLockTools`. Uninstalling leaves them.
+Settings and a log, which says when and why it locked the PC or didn't, are in `%LOCALAPPDATA%\PcLockTools`.
+Uninstalling leaves them.
 
 ## How it works
 

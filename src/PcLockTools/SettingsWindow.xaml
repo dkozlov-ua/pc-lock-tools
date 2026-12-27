@@ -15,8 +15,8 @@
     </WindowChrome.WindowChrome>
 
     <!-- The settings, in a flyout of their own beside the main one, as G-Helper keeps its extra
-         settings: the custom time, idle locking, who asks at a wake and, in the footer, the app
-         itself. Each change is saved at once. -->
+         settings: the custom time, whether only a sleep counts and, in the footer, the app itself.
+         Each change is saved at once. -->
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -37,7 +37,7 @@
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="12,0,12,12">
             <StackPanel>
                 <!-- Locking -->
-                <Border Style="{StaticResource Card}">
+                <Border Style="{StaticResource Card}" Margin="0">
                     <StackPanel>
                         <DockPanel Margin="0,0,0,10">
                             <TextBlock Style="{StaticResource Glyph}" Text="&#xE72E;" />
@@ -56,35 +56,22 @@
                                    AutomationProperties.AutomationId="CustomProblem" />
 
                         <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                            <CheckBox Content="Lock an idle PC that stays awake too" IsChecked="{Binding LockWhileAwake}"
-                                      AutomationProperties.AutomationId="LockWhileAwake" />
-                            <ToggleButton x:Name="AwakeInfo" Style="{StaticResource InfoToggle}"
-                                          AutomationProperties.Name="About locking an idle PC" AutomationProperties.AutomationId="AwakeInfo" />
+                            <CheckBox Content="Don't lock the PC if it didn't sleep" IsChecked="{Binding OnlyAfterSleep}"
+                                      AutomationProperties.AutomationId="OnlyAfterSleep" />
+                            <ToggleButton x:Name="SleepInfo" Style="{StaticResource InfoToggle}"
+                                          AutomationProperties.Name="About a PC that didn't sleep" AutomationProperties.AutomationId="SleepInfo" />
                         </StackPanel>
                         <TextBlock Style="{StaticResource Detail}" Margin="0,4,0,0"
-                                   Visibility="{Binding IsChecked, ElementName=AwakeInfo, Converter={StaticResource BoolToVisibility}}"
-                                   Text="On, the PC locks once nobody has touched the keyboard or mouse for that long, whether it slept or not. Off, only an absence in which the PC slept counts, so a long film doesn't lock it."
-                                   AutomationProperties.AutomationId="AwakeHelp" />
-                    </StackPanel>
-                </Border>
-
-                <!-- Windows' own lock -->
-                <Border Style="{StaticResource Card}" Margin="0">
-                    <StackPanel>
-                        <DockPanel>
-                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE7E8;" />
-                            <TextBlock DockPanel.Dock="Right" Text="{Binding WakeStatus}" Style="{StaticResource SectionStatus}"
-                                       AutomationProperties.AutomationId="WakeStatus" />
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="At a wake" Style="{StaticResource CardTitle}" />
-                                <ToggleButton x:Name="WakeInfo" Style="{StaticResource InfoToggle}"
-                                              AutomationProperties.Name="About Windows' own lock" AutomationProperties.AutomationId="WakeInfo" />
-                            </StackPanel>
-                        </DockPanel>
-                        <TextBlock Style="{StaticResource Detail}" Margin="0,8,0,0"
-                                   Visibility="{Binding IsChecked, ElementName=WakeInfo, Converter={StaticResource BoolToVisibility}}"
-                                   Text="By itself, Windows asks for your password at every wake or never. While PC lock tools is on, its service turns that off, so a short sleep doesn't ask. When you turn PC lock tools off, exit or uninstall it, or it stops for any reason, the service gives Windows its own setting back."
-                                   AutomationProperties.AutomationId="WakeHelp" />
+                                   Visibility="{Binding IsChecked, ElementName=SleepInfo, Converter={StaticResource BoolToVisibility}}"
+                                   AutomationProperties.AutomationId="SleepHelp">
+                            <Run Text="Decides whether the PC can lock without having gone to sleep." />
+                            <LineBreak /><LineBreak />
+                            <Run Text="On:" FontWeight="SemiBold" /> <Run Text="it only locks if the PC slept at some point while you were away for the time you chose. If it never sleeps, it never locks." />
+                            <LineBreak />
+                            <Run Text="Off:" FontWeight="SemiBold" /> <Run Text="the PC locks once that time has passed since you last touched the keyboard or mouse, even if it stayed awake the whole time. A long film could trigger it." />
+                            <LineBreak /><LineBreak />
+                            <Run Text="Turn it on if you watch films or leave things running on screen. Keep it off if you want the PC locked whenever you walk away for long enough." />
+                        </TextBlock>
                     </StackPanel>
                 </Border>
             </StackPanel>

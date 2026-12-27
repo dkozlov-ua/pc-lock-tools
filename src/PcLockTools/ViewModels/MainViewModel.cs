@@ -18,7 +18,6 @@ namespace PcLockTools.ViewModels
     {
         internal const string OffKey = "Off";
         internal const string CustomKey = "Custom";
-        internal const int ShownEvents = 5;
 
         internal const string NoServiceText =
             "The PC lock tools service isn't running, so Windows asks for your password at every wake. Install PC lock tools again if this stays.";
@@ -31,11 +30,10 @@ namespace PcLockTools.ViewModels
         private readonly IStartupRegistration _startup;
         private readonly Action<Action> _post;
         private readonly Func<bool> _modernStandbyAsks;
-        private readonly TimeProvider _time;
         private bool _started;
 
         public MainViewModel(SettingsStore settings, IAwayGuard guard, IServiceLink service, IUpdater updater, IStartupRegistration startup,
-            Action<Action> post, Action exit, Action<string>? openFolder = null, Func<bool>? modernStandbyAsks = null, TimeProvider? time = null)
+            Action<Action> post, Action exit, Action<string>? openFolder = null, Func<bool>? modernStandbyAsks = null)
         {
             _settings = settings ?? throw new ArgumentNullException(nameof(settings));
             _guard = guard ?? throw new ArgumentNullException(nameof(guard));
@@ -43,7 +41,6 @@ namespace PcLockTools.ViewModels
             _startup = startup ?? throw new ArgumentNullException(nameof(startup));
             _post = post ?? throw new ArgumentNullException(nameof(post));
             _modernStandbyAsks = modernStandbyAsks ?? (() => false);
-            _time = time ?? TimeProvider.System;
 
             Update = new UpdateViewModel(updater, exit);
             Choices =
@@ -72,16 +69,8 @@ namespace PcLockTools.ViewModels
             private set => SetProperty(ref _state, value);
         }
 
-        private string _status = string.Empty;
-        /// <summary>What happens when you are away, in a sentence.</summary>
-        public string Status
-        {
-            get => _status;
-            private set => SetProperty(ref _status, value);
-        }
-
         private string _problem = string.Empty;
-        /// <summary>What keeps PC lock tools from doing that; empty when nothing does.</summary>
+        /// <summary>What keeps PC lock tools from locking as chosen; empty when nothing does.</summary>
         public string Problem
         {
             get => _problem;
@@ -92,29 +81,6 @@ namespace PcLockTools.ViewModels
         }
 
         public bool HasProblem => Problem.Length > 0;
-
-        private string _wakeStatus = string.Empty;
-        /// <summary>Who asks for the password at a wake now.</summary>
-        public string WakeStatus
-        {
-            get => _wakeStatus;
-            private set => SetProperty(ref _wakeStatus, value);
-        }
-
-        private IReadOnlyList<EventLine> _events = [];
-        public IReadOnlyList<EventLine> Events
-        {
-            get => _events;
-            private set
-            {
-                if (_events.SequenceEqual(value)) return;
-                _events = value;
-                OnPropertyChanged();
-                OnPropertyChanged(nameof(HasEvents));
-            }
-        }
-
-        public bool HasEvents => Events.Count > 0;
 
         private string _customText = string.Empty;
         /// <summary>The custom time in minutes, as typed. Saved once it is a number in range.</summary>
@@ -142,12 +108,13 @@ namespace PcLockTools.ViewModels
 
         public bool HasCustomProblem => CustomProblem.Length > 0;
 
-        public bool LockWhileAwake
+        /// <summary>Only an absence in which the PC slept locks it: the opposite of <see cref="AppSettings.LockWhileAwake"/>.</summary>
+        public bool OnlyAfterSleep
         {
-            get => _settings.Current.LockWhileAwake;
+            get => !_settings.Current.LockWhileAwake;
             set
             {
-                Save(s => s with { LockWhileAwake = value });
+                Save(s => s with { LockWhileAwake = !value });
                 OnPropertyChanged();
             }
         }
@@ -220,26 +187,12 @@ namespace PcLockTools.ViewModels
                 if (choice.Key == CustomKey) choice.Hint = Durations.InWords(s.CustomMinutes);
             }
             ShowCustom(force: false);
-            OnPropertyChanged(nameof(LockWhileAwake));
+            OnPropertyChanged(nameof(OnlyAfterSleep));
 
             HandoverState? windows = _service.State;
-            string limit = Durations.InWords(s.AwayMinutes);
-            Status = !s.Enabled
-                ? windows == null ? "PC lock tools doesn't lock this PC."
-                    : windows.WindowsAsks ? "PC lock tools doesn't lock this PC. Windows asks for your password at every wake."
-                    : "PC lock tools doesn't lock this PC, and Windows doesn't ask for your password at a wake."
-                : s.LockWhileAwake
-                    ? $"Locks {limit} after you last touch the keyboard or mouse. Time asleep counts."
-                    : $"Locks at a wake when you last touched the keyboard or mouse {limit} ago or more. While the PC stays awake, it isn't locked.";
-            WakeStatus = windows == null ? _service.IsMissing ? "Windows asks (no service)" : "…"
-                : windows.WindowsAsks ? "Windows asks every time"
-                : s.Enabled ? "PC lock tools decides" : "Nobody asks";
-
             Problem = _settings.Problem ?? (!s.Enabled ? windows?.Problem : _guard.Problem ?? windows?.Problem ??
                 (_service.IsMissing ? NoServiceText : _modernStandbyAsks() ? ModernStandbyText : null)) ?? string.Empty;
             State = HasProblem ? LockState.Attention : s.Enabled ? LockState.On : LockState.Off;
-
-            Events = [.. _guard.Events.Take(ShownEvents).Select(Line)];
         }
 
         private void ShowCustom(bool force)
@@ -254,21 +207,6 @@ namespace PcLockTools.ViewModels
         private static bool TryParseMinutes(string text, out int minutes) =>
             int.TryParse(text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out minutes) &&
             minutes is >= AppSettings.MinMinutes and <= AppSettings.MaxMinutes;
-
-        private EventLine Line(GuardEvent e)
-        {
-            DateTime at = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(e.AtUtc, DateTimeKind.Utc), _time.LocalTimeZone);
-            // "t" is the short time only on its own: in "ddd t" it is the first letter of AM or PM.
-            string time = at.ToString("t", CultureInfo.CurrentCulture);
-            if (at.Date != _time.GetLocalNow().Date) time = at.ToString("ddd", CultureInfo.CurrentCulture) + " " + time;
-            string away = Durations.Brief(e.Away);
-            return e.Kind switch
-            {
-                GuardEventKind.Locked => new EventLine(time, $"Locked after {away} away", false),
-                GuardEventKind.LockFailed => new EventLine(time, $"Could not lock after {away} away", true),
-                _ => new EventLine(time, $"Woke after {away} away, not locked", false),
-            };
-        }
 
         public void Dispose()
         {

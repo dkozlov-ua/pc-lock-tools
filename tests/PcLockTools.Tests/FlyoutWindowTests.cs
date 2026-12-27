@@ -32,16 +32,9 @@ namespace PcLockTools.Tests
             {
                 using var data = new TempDataScope();
                 var settings = new SettingsStore();
-                var guard = new FakeGuard();
-                var time = TimeProvider.System;
-                using var vm = new MainViewModel(settings, guard, new FakeServiceLink(), new FakeUpdater(), new FakeStartupRegistration(),
-                    post: action => action(), exit: () => { }, time: time);
+                using var vm = new MainViewModel(settings, new FakeGuard(), new FakeServiceLink(), new FakeUpdater(), new FakeStartupRegistration(),
+                    post: action => action(), exit: () => { });
                 vm.Start();
-                DateTime now = time.GetUtcNow().UtcDateTime;
-                guard.Set(null,
-                    new GuardEvent(now.AddMinutes(-4), GuardEventKind.StayedUnlocked, TimeSpan.FromMinutes(22), true),
-                    new GuardEvent(now.AddHours(-3), GuardEventKind.Locked, TimeSpan.FromMinutes(95), true),
-                    new GuardEvent(now.AddDays(-1), GuardEventKind.Locked, TimeSpan.FromMinutes(60), false));
 
                 WpfTestHost.EnsureApp();
 
@@ -52,21 +45,19 @@ namespace PcLockTools.Tests
                 WpfTestHost.Pump(TimeSpan.FromMilliseconds(300));
                 try
                 {
-                    AssertHas(window, "Away_Off", "Away_15", "Away_30", "Away_60", "Away_120", "Away_Custom", "Status", "Event",
+                    AssertHas(window, "Away_Off", "Away_15", "Away_30", "Away_60", "Away_120", "Away_Custom",
                         "OpenSettings", "Close", "Version");
-                    AssertHas(settingsWindow, "CustomMinutes", "LockWhileAwake", "AwakeInfo", "WakeStatus", "WakeInfo",
+                    AssertHas(settingsWindow, "CustomMinutes", "OnlyAfterSleep", "SleepInfo",
                         "StartWithWindows", "Update", "OpenDataFolder", "Exit", "CloseSettings");
                     // The settings live in their own flyout, not the main one.
                     foreach (string id in new[] { "CustomMinutes", "StartWithWindows", "Update", "OpenDataFolder", "Exit" })
                         Assert.DoesNotContain(id, Ids(window));
                     Assert.False(Find<FrameworkElement>(window, "Problem").IsVisible);
-                    Assert.False(Find<FrameworkElement>(window, "NoEvents").IsVisible);
 
                     // Explanations wait behind their (i) until asked for.
-                    var help = Find<FrameworkElement>(settingsWindow, "WakeHelp");
+                    var help = Find<FrameworkElement>(settingsWindow, "SleepHelp");
                     Assert.False(help.IsVisible);
-                    Find<System.Windows.Controls.Primitives.ToggleButton>(settingsWindow, "WakeInfo").IsChecked = true;
-                    Find<System.Windows.Controls.Primitives.ToggleButton>(settingsWindow, "AwakeInfo").IsChecked = true;
+                    Find<System.Windows.Controls.Primitives.ToggleButton>(settingsWindow, "SleepInfo").IsChecked = true;
                     settingsWindow.UpdateLayout();
                     Assert.True(help.IsVisible);
 
@@ -104,10 +95,8 @@ namespace PcLockTools.Tests
                     AssertOnScreen(window);
                     AssertOnScreen(window.Settings);
 
-                    foreach (string id in new[] { "WakeInfo", "AwakeInfo" })
-                        Find<System.Windows.Controls.Primitives.ToggleButton>(window.Settings, id).IsChecked = true;
-                    guard.Set("A problem that takes a line of its own.",
-                        [.. Enumerable.Range(1, 5).Select(i => new GuardEvent(DateTime.UtcNow, GuardEventKind.Locked, TimeSpan.FromMinutes(60 + i), true))]);
+                    Find<System.Windows.Controls.Primitives.ToggleButton>(window.Settings, "SleepInfo").IsChecked = true;
+                    guard.Set(MainViewModel.ModernStandbyText); // the longest problem
                     WpfTestHost.Pump(TimeSpan.FromMilliseconds(300));
 
                     Assert.True(window.ActualHeight > before + 50, "the flyout did not grow");
