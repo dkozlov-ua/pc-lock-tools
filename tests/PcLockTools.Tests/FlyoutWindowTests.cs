@@ -36,8 +36,6 @@ namespace PcLockTools.Tests
                     post: action => action(), exit: () => { });
                 vm.Start();
 
-                WpfTestHost.EnsureApp();
-
                 var window = new MainWindow(vm) { Left = -20000, Top = -20000 };
                 window.Show();
                 var settingsWindow = new SettingsWindow(vm) { Left = -20000, Top = -20000 };
@@ -61,6 +59,7 @@ namespace PcLockTools.Tests
                     settingsWindow.UpdateLayout();
                     Assert.True(help.IsVisible);
 
+                    Assert.Equal(14, settingsWindow.FontSize); // the app's: the images are for review
                     SaveAndCheck(window, "PcLockToolsFlyout.png");
                     SaveAndCheck(settingsWindow, "PcLockToolsSettings.png");
                 }
@@ -83,7 +82,6 @@ namespace PcLockTools.Tests
                 using var vm = new MainViewModel(new SettingsStore(), guard, new FakeServiceLink(), new FakeUpdater(), new FakeStartupRegistration(),
                     post: action => action(), exit: () => { });
                 vm.Start();
-                WpfTestHost.EnsureApp();
 
                 var window = new MainWindow(vm);
                 try
@@ -117,7 +115,6 @@ namespace PcLockTools.Tests
             using var desktop = DesktopLock.Take();
             WpfTestHost.Run(() =>
             {
-                WpfTestHost.EnsureApp();
                 WpfTestHost.Pump(TimeSpan.FromMilliseconds(300));
 
                 // Every test closes its own windows: one that is left was opened by App.OnStartup.

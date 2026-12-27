@@ -19,19 +19,25 @@ internal static class WpfTestHost
         ExceptionDispatchInfo? failure = null;
         Host.Value.Invoke(() =>
         {
-            try { body(); }
+            try
+            {
+                EnsureApp();
+                body();
+            }
             catch (Exception ex) { failure = ExceptionDispatchInfo.Capture(ex); }
         });
         failure?.Throw();
     }
 
     /// <summary>
-    /// The app's resources, for the windows a test builds; call it inside <see cref="Run"/>.
+    /// The app's resources, for the windows a test builds. Before anything else, as in the app: the
+    /// first control a process makes settles the default font size, 14 with the app's theme and 12
+    /// without, and the tests run in any order.
     /// Never set <see cref="App.IsStartedByMain"/> here: the next pump would start the real app in the
     /// test process, which guards the real session (and can LOCK THE PC), talks to the installed
     /// service, and opens a flyout that takes the focus from the test's.
     /// </summary>
-    internal static void EnsureApp()
+    private static void EnsureApp()
     {
         if (Application.Current == null) new App().InitializeComponent();
     }
