@@ -16,6 +16,7 @@ namespace PcLockTools
     public partial class SettingsWindow : Window
     {
         private readonly MainViewModel _viewModel;
+        private bool _placed;
         private bool _closing;
 
         public SettingsWindow(MainViewModel viewModel)
@@ -26,6 +27,12 @@ namespace PcLockTools
 
             SourceInitialized += (_, _) => NativeMethods.TryRoundCorners(new WindowInteropHelper(this).Handle);
 
+            // An explanation behind an (i) makes it taller while it is open: downwards, by itself,
+            // and off the screen.
+            SizeChanged += (_, _) =>
+            {
+                if (_placed) MoveBesideOwner();
+            };
             PreviewKeyDown += (_, e) =>
             {
                 if (e.Key == Key.Escape) Dismiss();
@@ -47,18 +54,26 @@ namespace PcLockTools
                 {
                     MaxHeight = FlyoutPlacement.MaxHeight(workArea);
                     UpdateLayout();
-                    Point position = FlyoutPlacement.Beside(workArea, new Rect(main.Left, main.Top, main.ActualWidth, main.ActualHeight),
-                        new Size(ActualWidth, ActualHeight));
-                    Left = position.X;
-                    Top = position.Y;
+                    MoveBesideOwner();
+                    _placed = true;
                 }
             }
             Activate();
         }
 
+        private void MoveBesideOwner()
+        {
+            if (Owner is not { } main || !FlyoutPlacement.TryGetAreas(this, out Rect workArea, out _)) return;
+            Point position = FlyoutPlacement.Beside(workArea, new Rect(main.Left, main.Top, main.ActualWidth, main.ActualHeight),
+                new Size(ActualWidth, ActualHeight));
+            Left = position.X;
+            Top = position.Y;
+        }
+
         public void HideFlyout()
         {
             if (!IsVisible) return;
+            _placed = false;
             Hide();
             _viewModel.OnHidden();
         }

@@ -85,6 +85,56 @@ namespace PcLockTools.Tests
             });
         }
 
+        [Fact]
+        public void The_flyouts_stay_on_the_screen_when_they_grow()
+        {
+            using var desktop = DesktopLock.Take();
+            WpfTestHost.Run(() =>
+            {
+                using var data = new TempDataScope();
+                var guard = new FakeGuard();
+                using var vm = new MainViewModel(new SettingsStore(), guard, new FakeServiceLink(), new FakeUpdater(), new FakeStartupRegistration(),
+                    post: action => action(), exit: () => { });
+                vm.Start();
+                if (Application.Current == null) new App().InitializeComponent();
+
+                var window = new MainWindow(vm);
+                try
+                {
+                    window.ShowFlyout();
+                    window.ToggleSettings();
+                    WpfTestHost.Pump(TimeSpan.FromMilliseconds(300));
+                    double before = window.ActualHeight, settingsBefore = window.Settings.ActualHeight;
+                    AssertOnScreen(window);
+                    AssertOnScreen(window.Settings);
+
+                    foreach (string id in new[] { "WakeInfo", "AwakeInfo" })
+                        Find<System.Windows.Controls.Primitives.ToggleButton>(window.Settings, id).IsChecked = true;
+                    guard.Set("A problem that takes a line of its own.",
+                        [.. Enumerable.Range(1, 5).Select(i => new GuardEvent(DateTime.UtcNow, GuardEventKind.Locked, TimeSpan.FromMinutes(60 + i), true))]);
+                    WpfTestHost.Pump(TimeSpan.FromMilliseconds(300));
+
+                    Assert.True(window.ActualHeight > before + 50, "the flyout did not grow");
+                    Assert.True(window.Settings.ActualHeight > settingsBefore + 50, "the settings did not grow");
+                    AssertOnScreen(window);
+                    AssertOnScreen(window.Settings);
+                }
+                finally
+                {
+                    window.CloseForExit();
+                }
+            });
+        }
+
+        private static void AssertOnScreen(Window window)
+        {
+            Assert.True(window.IsVisible, $"{window.Title} is hidden.");
+            Assert.True(Services.FlyoutPlacement.TryGetAreas(window, out Rect workArea, out _));
+            var at = new Rect(window.Left, window.Top, window.ActualWidth, window.ActualHeight);
+            workArea.Inflate(1, 1); // whole pixels
+            Assert.True(workArea.Contains(at), $"{window.Title} at {at} is outside {workArea}.");
+        }
+
         private static HashSet<string> Ids(Window window) =>
             Descendants(window).Select(AutomationProperties.GetAutomationId).Where(id => !string.IsNullOrEmpty(id)).ToHashSet();
 
